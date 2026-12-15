@@ -7770,7 +7770,7 @@ static int nvme_start_ctrl(NvmeCtrl *n)
     nvme_set_timestamp(n, 0ULL);
 
     nvme_select_iocs(n);
-
+    
     return 0;
 }
 
@@ -8468,7 +8468,12 @@ static void nvme_mmio_write(void *opaque, hwaddr addr, uint64_t data,
     NvmeCtrl *n = (NvmeCtrl *)opaque;
 
     trace_pci_nvme_mmio_write(addr, data, size);
-
+    uint16_t bdf = pci_get_bdf(PCI_DEVICE(n));
+    printf("[nvme_mmio_write] Get BDF = 0x%04X (%02x:%02x.%x)\n",
+               bdf,
+               (bdf >> 8) & 0xFF,
+               PCI_SLOT(PCI_DEVICE(n)->devfn),
+               PCI_FUNC(PCI_DEVICE(n)->devfn));
     if (pci_is_vf(PCI_DEVICE(n)) && !nvme_sctrl(n)->scs &&
         addr != NVME_REG_CSTS) {
         trace_pci_nvme_err_ignored_mmio_vf_offline(addr, size);
@@ -8806,6 +8811,20 @@ static void phison_rpc_read_handler(void *opaque)
         is_send = true;
         send_data.result = 1;
         send_data.data = 0;
+        phison_model_socket_use((int)n->phison_model_rpc_client_socket, (void*) &send_data, sizeof(PhisonMMIoOpResult), is_send);
+    }
+    else if (receive.result == PHISON_MODEL_MMIO_RESULT_GET_BDF)
+    {
+        uint16_t bdf = pci_get_bdf(pci);
+        printf("[phison_rpc_read_handler] Get BDF = 0x%04X (%02x:%02x.%x)\n",
+               bdf,
+               (bdf >> 8) & 0xFF,
+               PCI_SLOT(pci->devfn),
+               PCI_FUNC(pci->devfn));
+
+        is_send = true;
+        send_data.result = 1;
+        send_data.data = (uint64_t)bdf;
         phison_model_socket_use((int)n->phison_model_rpc_client_socket, (void*) &send_data, sizeof(PhisonMMIoOpResult), is_send);
     }
     else
